@@ -1,8 +1,13 @@
-import { runCryptoLabOperation, normalizeCryptoLabError } from './crypto-lab-operations.js';
+import { getLabValiditySeconds, runCryptoLabOperation, normalizeCryptoLabError } from './crypto-lab-operations.js';
 
 const MODES = [
   { id: 'hybrid', title: 'RSA + AES / per-operation', description: 'Public-key write; biometric-bound RSA unwrap on read.' },
   { id: 'symmetric', title: 'AES / per-operation', description: 'Biometric-bound AES write and read using protected credentials.' },
+  {
+    id: 'timed',
+    title: 'AES / 5-second authorization window (experiment)',
+    description: 'Independent dummy key. Keystore may reuse a recent strong authentication without a new prompt. Not equivalent to per-operation protection.',
+  },
 ];
 const OPERATIONS = ['save', 'read', 'delete'];
 
@@ -11,8 +16,9 @@ export function createCryptoLab({ native, accessControl, platform }) {
   section.className = 'section';
   section.innerHTML = `
     <h2>Android cryptographic research lab</h2>
-    <p>9.0.3 research build. Fixed dummy values only. Both cases require per-operation
-      authorization (duration 0); no fallback or security downgrade.</p>
+    <p>9.0.3 research build. Fixed dummy values only. The first two cases retain per-operation
+      authorization (duration 0). The third is a separate, opt-in 5-second authorization experiment.
+      No automatic fallback or migration between modes.</p>
     <fieldset>
       <legend>Physical test</legend>
       <label for="crypto-lab-modality">Intended modality (manual label, not sensor detection)</label>
@@ -21,6 +27,7 @@ export function createCryptoLab({ native, accessControl, platform }) {
         <option value="face">Face</option>
         <option value="fingerprint">Fingerprint</option>
         <option value="cancel">Cancel prompt</option>
+        <option value="none">No new authentication (timed reuse test)</option>
       </select>
       <div data-cases></div>
     </fieldset>
@@ -40,7 +47,7 @@ export function createCryptoLab({ native, accessControl, platform }) {
   let busy = false;
 
   function renderHistory() {
-    history.value = JSON.stringify({ schema: 1, platform, durationSeconds: 0, entries }, null, 2);
+    history.value = JSON.stringify({ schema: 2, platform, entries }, null, 2);
   }
 
   async function run(mode, operation) {
@@ -67,6 +74,7 @@ export function createCryptoLab({ native, accessControl, platform }) {
         mode,
         operation,
         intendedModality,
+        authValidityDurationSeconds: getLabValiditySeconds(mode),
         durationMs: Math.round(performance.now() - start),
         ...result,
       };
