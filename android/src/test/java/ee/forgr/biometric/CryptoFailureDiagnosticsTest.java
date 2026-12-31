@@ -104,4 +104,41 @@ public class CryptoFailureDiagnosticsTest {
     public void nullFailureHasSafeFallback() {
         assertEquals("category=UNEXPECTED", CryptoFailureDiagnostics.describe(null));
     }
+
+    @Test
+    public void windowTraceContainsOnlyFixedEventNames() {
+        ShadowLog.clear();
+        for (CryptoFailureDiagnostics.WindowEvent event : CryptoFailureDiagnostics.WindowEvent.values()) {
+            CryptoFailureDiagnostics.traceWindow(event);
+        }
+
+        assertEquals(3, ShadowLog.getLogsForTag("CapgoBiometricCrypto").size());
+        for (CryptoFailureDiagnostics.WindowEvent event : CryptoFailureDiagnostics.WindowEvent.values()) {
+            assertTrue(
+                ShadowLog.getLogsForTag("CapgoBiometricCrypto")
+                    .stream()
+                    .anyMatch(item -> item.msg.equals("window=" + event.name()) && item.throwable == null)
+            );
+        }
+    }
+
+    @Test
+    public void writeAndPostPromptFailuresKeepAuthenticationCategory() {
+        ShadowLog.clear();
+        for (CryptoFailureDiagnostics.Stage stage : new CryptoFailureDiagnostics.Stage[] {
+            CryptoFailureDiagnostics.Stage.SYMMETRIC_WRITE,
+            CryptoFailureDiagnostics.Stage.TIMED_AFTER_PROMPT,
+        }) {
+            String details = CryptoFailureDiagnostics.report(
+                stage,
+                new GeneralSecurityException("sensitive", new UserNotAuthenticatedException())
+            );
+            assertEquals("category=USER_AUTHENTICATION_REQUIRED", details);
+            assertTrue(
+                ShadowLog.getLogsForTag("CapgoBiometricCrypto")
+                    .stream()
+                    .anyMatch(item -> item.msg.equals("stage=" + stage.name() + " " + details) && item.throwable == null)
+            );
+        }
+    }
 }
