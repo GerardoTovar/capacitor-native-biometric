@@ -133,11 +133,22 @@ final class AsymmetricSecureDataHelper {
      */
     static String decryptPayload(Cipher rsaCipher, String encodedData) throws GeneralSecurityException {
         ParsedBlob parsed = parseBlob(Base64.decode(encodedData, Base64.DEFAULT));
-        byte[] aesKey = rsaCipher.doFinal(parsed.wrappedKey);
-        Cipher aesCipher = Cipher.getInstance(AES_TRANSFORMATION);
-        aesCipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(aesKey, "AES"), new GCMParameterSpec(GCM_TAG_LENGTH_BITS, parsed.iv));
-        byte[] plaintext = aesCipher.doFinal(parsed.ciphertext);
-        return new String(plaintext, StandardCharsets.UTF_8);
+        byte[] aesKey;
+        try {
+            aesKey = rsaCipher.doFinal(parsed.wrappedKey);
+        } catch (GeneralSecurityException | RuntimeException e) {
+            CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.RSA_UNWRAP, e);
+            throw e;
+        }
+        try {
+            Cipher aesCipher = Cipher.getInstance(AES_TRANSFORMATION);
+            aesCipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(aesKey, "AES"), new GCMParameterSpec(GCM_TAG_LENGTH_BITS, parsed.iv));
+            byte[] plaintext = aesCipher.doFinal(parsed.ciphertext);
+            return new String(plaintext, StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException | RuntimeException e) {
+            CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.AES_GCM_DECRYPT, e);
+            throw e;
+        }
     }
 
     static void deleteAsymmetricKey(Context context, String storageKey) {
