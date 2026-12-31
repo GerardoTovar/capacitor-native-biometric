@@ -83,6 +83,23 @@ Copy the sanitized history and filtered Logcat. Also record any cleanup=false re
 - Framework face encryption succeeds while Capgo face encryption fails: inspect differences in key setup, AndroidX integration, lifecycle and prompt handling before proposing a narrowly scoped fix.
 - A prompt error, missing crypto object or key setup failure: inspect phase and code; do not treat as proof of an authorization defect.
 
+## Device and ROM identification (2026-12-31)
+
+The tester supplied these read-only ADB property values from the physical device used for the experiments:
+
+| Property | Reported value |
+| --- | --- |
+| ro.product.model | Lenovo L78051 |
+| ro.build.display.id | BP2A.250805.005 release-keys |
+| ro.build.version.release | 16 |
+| ro.build.version.sdk | 36 |
+| ro.build.version.security_patch | 2025-12-01 |
+| ro.build.date | Sun Dec 14 05:44:08 UTC 2025 |
+| ro.build.fingerprint | Lenovo/zippo_row/zippo:9/PKQ1.190110.001/11.0.405_191210:user/release-keys |
+| ro.derpfest.version | 16.0 |
+
+The reported build predates the physical tests by more than one year. The fingerprint string identifies an Android 9-era Lenovo build while the running ROM reports Android 16/API 36. These are reported system properties, not independently verified images or vendor partition versions. The fingerprint discrepancy alone does not establish the version of the biometric HAL, KeyMint implementation or other vendor components, or identify the cause of the authorization failure. No device serial, hardware authentication token or personal account identifier is recorded.
+
 ## Physical framework-control results (2026-12-31)
 
 The tester provided both the sanitized example-app history and matching filtered native Logcat. The four controls ran successfully as experiments on the reported Lenovo Z6 Pro with DerpFest / Android 16. Here, a successful experiment means a result was recorded, not that the encryption succeeded.
@@ -107,7 +124,7 @@ Sanitized native excerpt (local time; PID omitted):
 
 ### Conclusion and scope
 
-The failure reproduces with framework BiometricPrompt and Android Keystore without invoking Capgo's biometric/storage implementation or AndroidX Biometric. Neither library is necessary to reproduce this specific failure. Together with the independent RSA, symmetric AES and timed experiments, the evidence points to the device/platform facial authorization path. It does not prove that a specific DerpFest component, vendor HAL, hardware authenticator, token format or KeyMint implementation is responsible. The exact ROM build and security patch are not recorded, and a stock Android control remains outstanding.
+The failure reproduces with framework BiometricPrompt and Android Keystore without invoking Capgo's biometric/storage implementation or AndroidX Biometric. Neither library is necessary to reproduce this specific failure. Together with the independent RSA, symmetric AES and timed experiments, the evidence points to the device/platform facial authorization path. It does not prove that a specific DerpFest component, vendor HAL, hardware authenticator, token format or KeyMint implementation is responsible. The reported ROM build and security patch are recorded above. The underlying vendor component versions and a stock Android control remain outstanding.
 
 Android's [authentication architecture](https://source.android.com/docs/security/features/authentication) describes the hardware authentication token path between authenticators and Keystore/KeyMint. A missing, invalid or mismatched authorization token is a hypothesis to investigate with maintainers, not a confirmed root cause. The public [framework authentication type](https://developer.android.com/reference/android/hardware/biometrics/BiometricPrompt#AUTHENTICATION_RESULT_TYPE_BIOMETRIC) does not distinguish face from fingerprint.
 
@@ -116,3 +133,7 @@ Do not change production cryptographic policies or silently downgrade to unbound
 ## Validation
 
 Eleven direct JavaScript mock assertions passed during preparation and the UI script parsed. Four Bun test cases are included. The tester supplied matching physical Android results for all four controls, establishing that the native example executed on the reported device. The actual Bun runner, Vite build, full upstream verification, formatting and native compilation were not independently executed in the preparation environment; no build transcript or stock-device results were supplied. The change is an example-only research draft; no production library code, security policy, release workflow or public API changes. No repair is claimed. Prepared with AI assistance.
+
+## Research closure
+
+Close the Capgo-focused investigation with the device-specific failure independently reproduced. Preserve the example-app laboratory, diagnostics and recorded evidence in the research branch. No production cryptographic changes or security downgrade are justified by this evidence. Reopen if a newer ROM or another physical device provides a meaningful comparison. The exact platform root cause remains unresolved; no claim is made that a ROM update fixes it. No external issue or upstream contribution has been submitted.
