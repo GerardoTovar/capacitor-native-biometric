@@ -10,6 +10,7 @@ import {
   AccessControl,
 } from '@capgo/capacitor-native-biometric';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { createCryptoLab } from './crypto-lab.js';
 
 // Simple function-based approach - no Web Components
 function createBiometricTester() {
@@ -222,6 +223,12 @@ function createBiometricTester() {
       <div id="console-logs" class="credentials-display"></div>
     </div>
   `;
+
+  container.prepend(createCryptoLab({
+    native: NativeBiometric,
+    accessControl: AccessControl.BIOMETRY_CURRENT_SET,
+    platform: Capacitor.getPlatform(),
+  }));
 
   // Add event listeners
   const elements = {
