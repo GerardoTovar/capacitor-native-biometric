@@ -648,9 +648,11 @@ public class AuthActivity extends AppCompatActivity {
             }
             return new BiometricPrompt.CryptoObject(cipher);
         } catch (UserNotAuthenticatedException e) {
+            CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.SYMMETRIC_CIPHER_INIT, e);
             finishActivity("error", 10, "Biometric authentication required");
             return null;
         } catch (GeneralSecurityException | IOException e) {
+            CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.SYMMETRIC_CIPHER_INIT, e);
             return null;
         }
     }
@@ -680,6 +682,7 @@ public class AuthActivity extends AppCompatActivity {
             finishActivity("error", 0, "Biometric enrollment changed");
             return null;
         } catch (GeneralSecurityException | IOException e) {
+            CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.ASYMMETRIC_CIPHER_INIT, e);
             return null;
         }
     }
@@ -703,7 +706,8 @@ public class AuthActivity extends AppCompatActivity {
             cleanupInvalidatedAsymmetricData(getIntent().getStringExtra("server"));
             finishActivity("error", 0, "Biometric enrollment changed");
         } catch (Exception e) {
-            finishActivity("error", 0, "Failed to decrypt data: " + e.getMessage());
+            String details = CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.ASYMMETRIC_READ, e);
+            finishActivity("error", 0, "Failed to decrypt data: " + details);
         }
     }
 
@@ -789,7 +793,8 @@ public class AuthActivity extends AppCompatActivity {
             setResult(RESULT_OK, intent);
             finish();
         } catch (Exception e) {
-            finishActivity("error", 0, "Failed to decrypt credentials: " + e.getMessage());
+            String details = CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.SYMMETRIC_READ, e);
+            finishActivity("error", 0, "Failed to decrypt credentials: " + details);
         }
     }
 
