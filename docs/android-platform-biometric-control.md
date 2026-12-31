@@ -83,6 +83,36 @@ Copy the sanitized history and filtered Logcat. Also record any cleanup=false re
 - Framework face encryption succeeds while Capgo face encryption fails: inspect differences in key setup, AndroidX integration, lifecycle and prompt handling before proposing a narrowly scoped fix.
 - A prompt error, missing crypto object or key setup failure: inspect phase and code; do not treat as proof of an authorization defect.
 
+## Physical framework-control results (2026-12-31)
+
+The tester provided both the sanitized example-app history and matching filtered native Logcat. The four controls ran successfully as experiments on the reported Lenovo Z6 Pro with DerpFest / Android 16. Here, a successful experiment means a result was recorded, not that the encryption succeeded.
+
+| UTC completion | Intended modality | Operation | Prompt succeeded | Result | Duration |
+| --- | --- | --- | --- | --- | --- |
+| 18:18:11.058 | Face | Strong verification | Yes | Verified | 1865 ms |
+| 18:18:22.903 | Fingerprint | Strong verification | Yes | Verified | 1989 ms |
+| 18:18:39.130 | Face | Per-use AES encryption | Yes | Rejected at do_final; USER_AUTHENTICATION_REQUIRED; public code 2 | 1711 ms |
+| 18:18:45.333 | Fingerprint | Per-use AES encryption | Yes | Encrypted | 2215 ms |
+
+All four results reported authenticationType=2 (biometric, not sensor identity) and cleanup=true. The labels record tester intent. Both logs agree on the outcomes, and the native timestamps agree with the app history to within 5 ms after applying the UTC-07:00 offset. The native face success callback preceded the cryptographic failure by 18 ms; the fingerprint success callback preceded successful encryption by 15 ms.
+
+Sanitized native excerpt (local time; PID omitted):
+
+```text
+11:18:39.111 operation=encrypt phase=prompt_succeeded
+11:18:39.129 operation=encrypt outcome=rejected phase=do_final promptSucceeded=true category=USER_AUTHENTICATION_REQUIRED keystoreCode=2 promptCode=null cleanup=true
+11:18:45.313 operation=encrypt phase=prompt_succeeded
+11:18:45.328 operation=encrypt outcome=encrypted phase=do_final promptSucceeded=true category=NONE keystoreCode=null promptCode=null cleanup=true
+```
+
+### Conclusion and scope
+
+The failure reproduces with framework BiometricPrompt and Android Keystore without invoking Capgo's biometric/storage implementation or AndroidX Biometric. Neither library is necessary to reproduce this specific failure. Together with the independent RSA, symmetric AES and timed experiments, the evidence points to the device/platform facial authorization path. It does not prove that a specific DerpFest component, vendor HAL, hardware authenticator, token format or KeyMint implementation is responsible. The exact ROM build and security patch are not recorded, and a stock Android control remains outstanding.
+
+Android's [authentication architecture](https://source.android.com/docs/security/features/authentication) describes the hardware authentication token path between authenticators and Keystore/KeyMint. A missing, invalid or mismatched authorization token is a hypothesis to investigate with maintainers, not a confirmed root cause. The public [framework authentication type](https://developer.android.com/reference/android/hardware/biometrics/BiometricPrompt#AUTHENTICATION_RESULT_TYPE_BIOMETRIC) does not distinguish face from fingerprint.
+
+Do not change production cryptographic policies or silently downgrade to unbound storage in response to this result. A successful ordinary biometric prompt alone does not demonstrate authorization to use an authentication-bound key. Prefer a documented device/platform report and a stock-device comparison before proposing a Capgo cryptographic fix.
+
 ## Validation
 
-Eleven direct JavaScript mock assertions passed during preparation and the UI script parsed. Four Bun test cases are included. The actual Bun runner, Vite build, native example-app build, full upstream verification, formatting and physical controls remain unverified in this environment. The change is an example-only research draft; no production library code, security policy, release workflow or public API changes. No repair is claimed. Prepared with AI assistance.
+Eleven direct JavaScript mock assertions passed during preparation and the UI script parsed. Four Bun test cases are included. The tester supplied matching physical Android results for all four controls, establishing that the native example executed on the reported device. The actual Bun runner, Vite build, full upstream verification, formatting and native compilation were not independently executed in the preparation environment; no build transcript or stock-device results were supplied. The change is an example-only research draft; no production library code, security policy, release workflow or public API changes. No repair is claimed. Prepared with AI assistance.
