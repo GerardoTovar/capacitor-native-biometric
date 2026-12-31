@@ -99,6 +99,7 @@ public class AuthActivity extends AppCompatActivity {
         }
 
         if (isSecureStorageMode() && authValidityDuration > 0) {
+            CryptoFailureDiagnostics.traceWindow(CryptoFailureDiagnostics.WindowEvent.PRECHECK_STARTED);
             // Opt-in validity-window mode: try the Keystore operation without a prompt first.
             // If the window already covers us, we can finish immediately with no BiometricPrompt.
             if (tryWithoutPrompt()) {
@@ -178,6 +179,7 @@ public class AuthActivity extends AppCompatActivity {
                     super.onAuthenticationSucceeded(result);
                     boolean isValidityWindowMode = isSecureStorageMode() && authValidityDuration > 0;
                     if (isValidityWindowMode) {
+                        CryptoFailureDiagnostics.traceWindow(CryptoFailureDiagnostics.WindowEvent.PROMPT_SUCCEEDED);
                         // The prompt carries no CryptoObject in this mode (see tryWithoutPrompt) — the
                         // successful authentication merely unlocks the Keystore key for the validity
                         // window. Retry the plain cipher operation now that the device is authenticated.
@@ -634,6 +636,7 @@ public class AuthActivity extends AppCompatActivity {
             }
             return new BiometricPrompt.CryptoObject(cipher);
         } catch (GeneralSecurityException | IOException e) {
+            CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.SYMMETRIC_WRITE_INIT, e);
             return null;
         }
     }
@@ -760,7 +763,8 @@ public class AuthActivity extends AppCompatActivity {
 
             finishActivity();
         } catch (Exception e) {
-            finishActivity("error", 0, "Failed to encrypt credentials: " + e.getMessage());
+            String details = CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.SYMMETRIC_WRITE, e);
+            finishActivity("error", 0, "Failed to encrypt credentials: " + details);
         }
     }
 
@@ -819,9 +823,11 @@ public class AuthActivity extends AppCompatActivity {
             return true;
         } catch (UserNotAuthenticatedException e) {
             // Validity window expired (or this is the first use) — a prompt is required.
+            CryptoFailureDiagnostics.traceWindow(CryptoFailureDiagnostics.WindowEvent.PROMPT_REQUIRED);
             return false;
         } catch (GeneralSecurityException | IOException e) {
-            finishActivity("error", 0, "Keystore operation failed: " + e.getMessage());
+            String details = CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.TIMED_PRECHECK, e);
+            finishActivity("error", 0, "Keystore operation failed: " + details);
             return true;
         }
     }
@@ -845,9 +851,11 @@ public class AuthActivity extends AppCompatActivity {
                 readCredentialWithinValidityWindow(getIntent().getStringExtra("server"));
             }
         } catch (UserNotAuthenticatedException e) {
-            finishActivity("error", 10, "Biometric authentication required");
+            String details = CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.TIMED_AFTER_PROMPT, e);
+            finishActivity("error", 10, "Biometric authentication required: " + details);
         } catch (GeneralSecurityException | IOException e) {
-            finishActivity("error", 0, "Keystore operation failed after authentication: " + e.getMessage());
+            String details = CryptoFailureDiagnostics.report(CryptoFailureDiagnostics.Stage.TIMED_AFTER_PROMPT, e);
+            finishActivity("error", 0, "Keystore operation failed after authentication: " + details);
         }
     }
 
