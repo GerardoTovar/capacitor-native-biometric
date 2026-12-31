@@ -25,6 +25,16 @@ final class CryptoFailureDiagnostics {
         AES_GCM_DECRYPT,
         ASYMMETRIC_READ,
         SYMMETRIC_READ,
+        SYMMETRIC_WRITE_INIT,
+        SYMMETRIC_WRITE,
+        TIMED_PRECHECK,
+        TIMED_AFTER_PROMPT,
+    }
+
+    enum WindowEvent {
+        PRECHECK_STARTED,
+        PROMPT_REQUIRED,
+        PROMPT_SUCCEEDED,
     }
 
     // Ordered by specificity so a nested authorization failure wins over generic crypto wrappers.
@@ -41,6 +51,10 @@ final class CryptoFailureDiagnostics {
     }
 
     private CryptoFailureDiagnostics() {}
+
+    static void traceWindow(WindowEvent event) {
+        Log.i(TAG, "window=" + event.name());
+    }
 
     static String report(Stage stage, Throwable failure) {
         String details = describe(failure);
