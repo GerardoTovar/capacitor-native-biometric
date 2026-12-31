@@ -1,4 +1,8 @@
+import { registerPlugin } from '@capacitor/core';
 import { getLabValiditySeconds, runCryptoLabOperation, normalizeCryptoLabError } from './crypto-lab-operations.js';
+import { runPlatformCryptoProbe } from './platform-crypto-probe.js';
+
+const platformProbe = registerPlugin('PlatformCryptoProbe');
 
 const MODES = [
   { id: 'hybrid', title: 'RSA + AES / per-operation', description: 'Public-key write; biometric-bound RSA unwrap on read.' },
@@ -18,7 +22,8 @@ export function createCryptoLab({ native, accessControl, platform }) {
     <h2>Android cryptographic research lab</h2>
     <p>9.0.3 research build. Fixed dummy values only. The first two cases retain per-operation
       authorization (duration 0). The third is a separate, opt-in 5-second authorization experiment.
-      No automatic fallback or migration between modes.</p>
+      No automatic fallback or migration between modes. The platform control uses a fresh native
+      Android key and the framework prompt, independently of Capgo's biometric implementation.</p>
     <fieldset>
       <legend>Physical test</legend>
       <label for="crypto-lab-modality">Intended modality (manual label, not sensor detection)</label>
@@ -65,7 +70,9 @@ export function createCryptoLab({ native, accessControl, platform }) {
     try {
       let result;
       try {
-        result = await runCryptoLabOperation(native, accessControl, mode, operation);
+        result = mode === 'platform'
+          ? await runPlatformCryptoProbe(platformProbe, operation)
+          : await runCryptoLabOperation(native, accessControl, mode, operation);
       } catch (error) {
         result = normalizeCryptoLabError(error);
       }
@@ -74,7 +81,9 @@ export function createCryptoLab({ native, accessControl, platform }) {
         mode,
         operation,
         intendedModality,
-        authValidityDurationSeconds: getLabValiditySeconds(mode),
+        authValidityDurationSeconds: mode === 'platform'
+          ? (operation === 'encrypt' ? 0 : null)
+          : getLabValiditySeconds(mode),
         durationMs: Math.round(performance.now() - start),
         ...result,
       };
@@ -83,7 +92,8 @@ export function createCryptoLab({ native, accessControl, platform }) {
       renderHistory();
       status.textContent = mode + ' / ' + operation + ': ' + result.outcome +
         (result.code ? ' (code ' + result.code + ')' : '') +
-        (result.category ? ' — ' + result.category : '');
+        (result.category ? ' — ' + result.category : '') +
+        (result.phase ? ' (' + result.phase + ')' : '');
     } finally {
       siblings.forEach((element, index) => { element.inert = previousInert[index]; });
       fieldset.disabled = false;
@@ -109,6 +119,25 @@ export function createCryptoLab({ native, accessControl, platform }) {
     }
     cases.appendChild(group);
   }
+  const control = document.createElement('div');
+  const controlTitle = document.createElement('h3');
+  controlTitle.textContent = 'Android platform control (without Capgo / AndroidX biometrics)';
+  const controlDescription = document.createElement('p');
+  controlDescription.textContent = 'Android 11+. Verify strong biometrics or encrypt fixed dummy bytes using a fresh, per-use Android Keystore key. No stored data.';
+  control.append(controlTitle, controlDescription);
+  for (const [operation, label] of [
+    ['verify', 'Platform verify strong'],
+    ['encrypt', 'Platform AES encrypt'],
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => { void run('platform', operation); });
+    control.appendChild(button);
+  }
+  cases.appendChild(control);
+
   section.querySelector('[data-select]').addEventListener('click', () => { history.focus(); history.select(); });
   clear.addEventListener('click', () => {
     if (busy) return;
